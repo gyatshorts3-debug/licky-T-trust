@@ -9,6 +9,8 @@
 
     { "handle": "filesystem" },
 
+    { "src": "/who-is-licky-t/?", "dest": "/public/who-is-licky-t.html" },
+
     { "src": "/(.*)", "dest": "/public/$1" },
     { "src": "/", "dest": "/public/index.html" }
   ]
