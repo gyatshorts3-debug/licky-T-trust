@@ -24,6 +24,7 @@ Full bio and lore: **[Who is Licky T?](https://licky-t-trust.vercel.app/who-is-l
 
 | Site | What it is |
 | --- | --- |
+| [Licky T Wiki](https://gyatshorts3-debug.github.io/licky-t/) | The full encyclopedia page |
 | [Licky_T Trust Meter](https://licky-t-trust.vercel.app/) | Live lateness tracker (this repo) |
 | [Who is Licky T?](https://licky-t-trust.vercel.app/who-is-licky-t) | Bio, lore and FAQ |
 | [Make Licky_T Play MFR](https://mfr-petition.vercel.app/) | The petition, 437 days and counting ([repo](https://github.com/gyatshorts3-debug/Mfr-petition)) |
