@@ -27,7 +27,7 @@ Full bio and lore: **[Who is Licky T?](https://licky-t-trust.vercel.app/who-is-l
 | [Licky_T Trust Meter](https://licky-t-trust.vercel.app/) | Live lateness tracker (this repo) |
 | [Who is Licky T?](https://licky-t-trust.vercel.app/who-is-licky-t) | Bio, lore and FAQ |
 | [Make Licky_T Play MFR](https://mfr-petition.vercel.app/) | The petition, 437 days and counting ([repo](https://github.com/gyatshorts3-debug/Mfr-petition)) |
-| [The Licky_T Files](https://github.com/gyatshorts3-debug/lickt_T_FILES) | The classified report on the Zoink raid |
+| [The Licky_T Files](https://lickt-t-files.onrender.com/) | The classified report on the Zoink raid ([repo](https://lickt-t-files.onrender.com/)) |
 | [Licky_T on Twitch](https://www.twitch.tv/licky_t) | The man himself |
 
 ## Stack
