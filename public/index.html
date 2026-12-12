@@ -161,6 +161,8 @@
          .stream-row { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 16px; display:flex; align-items:center; gap:16px; font-family:'Share Tech Mono',monospace; font-size:12px; flex-wrap:wrap; }
          .stream-badge { padding:4px 10px; border-radius:100px; font-size:10px; letter-spacing:1px; flex-shrink:0; }
          .badge-late   { background:rgba(255,34,51,.15);  border:1px solid var(--red);   color:var(--red); }
+         .badge-almost { background:rgba(255,204,0,.15); border:1px solid var(--yellow); color:var(--yellow); }
+         .stream-marker { text-align:center; color:var(--yellow); border:1px dashed var(--yellow); border-radius:10px; padding:10px 16px; font-family:'Share Tech Mono',monospace; font-size:11px; letter-spacing:2px; margin:6px 0; }
          .badge-ontime { background:rgba(0,255,136,.15);  border:1px solid var(--green); color:var(--green); }
          .stream-date  { color:var(--dim); flex:1; }
          .stream-info  { color:var(--text); }
@@ -200,7 +202,7 @@
          <header>
             <div class="site-tag">// COMMUNITY TRUST MONITOR //</div>
             <h1>LICKY_T</h1>
-            <div class="subtitle">SCHEDULED: 1:40 PM PT</div>
+            <div class="subtitle">SCHEDULED: 3:00 PM PT</div>
             <div class="twitch-badge">
                <div class="twitch-dot" id="twitchDot"></div>
                <span id="twitchStatus">connecting to twitch...</span>
@@ -397,7 +399,26 @@
       </div>
       <script>
          // ── CONFIG ────────────────────────────────────────────────
-         const SCHEDULED_MIN  = 13 * 60 + 40; // 1:40 PM PT
+         // Schedule history: each stream is graded against the era in effect on its own
+         // date, so changing the schedule never rewrites old logs. Keep in sync with api/index.py.
+         const SCHEDULE_ERAS = [
+           { from: '0000-01-01', hour: 17, min: 0,  grace: 20, almostLate: false },
+           { from: '2026-05-20', hour: 13, min: 40, grace: 20, almostLate: false },
+           { from: '2026-12-12', hour: 15, min: 0,  grace: 5,  almostLate: true,
+             marker: 'SCHEDULED TIME MOVED TO 3:00 PM PT (5 MIN GRACE)' },
+         ];
+         function scheduleFor(dateKey) {
+           let era = SCHEDULE_ERAS[0];
+           for (const e of SCHEDULE_ERAS) { if (e.from <= dateKey) era = e; }
+           return era;
+         }
+         const CURRENT_ERA = SCHEDULE_ERAS[SCHEDULE_ERAS.length - 1];
+         const SCHEDULED_MIN = CURRENT_ERA.hour * 60 + CURRENT_ERA.min;
+
+         // Off-day toggle. The off-day rule is kept but switched off.
+         const OFF_DAY_ENABLED = false;
+         const OFF_DAYS = [6]; // getDay() values: 0 = Sunday ... 6 = Saturday
+         const DAY_NAMES = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
          const LENGTH_KEYS   = ['lt6','6to8','8to10','10to12','12plus'];
          const LENGTH_LABELS = {
            lt6:    '< 6h',
@@ -415,7 +436,7 @@
          let userVoted    = null;
          let userLenVoted = null;
          
-         const LATE_GRACE_MINS = 20;
+         const LATE_GRACE_MINS = CURRENT_ERA.grace;
          const LATE_GRACE_MS = LATE_GRACE_MINS * 60 * 1000;
          
          // ── DAILY RESET — votes stored with today's date key ──────
@@ -568,9 +589,9 @@
          }
          
          function getScheduledStreamTimePT(nowPT = getPT()) {
-           // returns a Date object for today's scheduled stream time in PT (1:40 PM)
+           // returns a Date object for today's scheduled stream time in PT
            const scheduled = new Date(nowPT);
-           scheduled.setHours(13, 40, 0, 0); // 1:40 PM PT
+           scheduled.setHours(CURRENT_ERA.hour, CURRENT_ERA.min, 0, 0);
            return scheduled;
          }
          
@@ -583,7 +604,7 @@
            const pill = document.getElementById('statusPill');
          
            const scheduled = getScheduledStreamTimePT(now);
-           const diff = scheduled - now; // ms until 1:40 (negative after)
+           const diff = scheduled - now; // ms until scheduled time (negative after)
          
            if (liveData) {
              el.className = 'countdown-display live';
@@ -594,17 +615,17 @@
              return;
            }
          
-           // Saturday = no stream day
+           // Off day (only when OFF_DAY_ENABLED)
            if (isNoStreamDayPT(now) && !liveData) {
              el.className   = 'countdown-display waiting';
              el.textContent = `--:--:--`;
-             lbl.textContent  = '🚫 NO STREAM SCHEDULED (SATURDAY)';
+             lbl.textContent  = `🚫 NO STREAM SCHEDULED (${DAY_NAMES[now.getDay()]})`;
              pill.className   = 'status-pill pill-waiting';
              pill.textContent = 'OFF DAY';
              return;
            }
          
-           // BEFORE 1:40
+           // BEFORE SCHEDULED TIME
            if (diff > 0) {
              const h=Math.floor(diff/3600000),
                    m=Math.floor((diff%3600000)/60000),
@@ -618,7 +639,7 @@
              return;
            }
          
-           // GRACE WINDOW: 1:40 → 2:00 (diff is 0 to -20m)
+           // GRACE WINDOW: scheduled time to scheduled + grace
            if (diff > -LATE_GRACE_MS) {
              const graceLeft = LATE_GRACE_MS - Math.abs(diff);
              const m = Math.floor(graceLeft / 60000);
@@ -627,13 +648,14 @@
              // re-use "waiting" styling so it doesn't look like "late"
              el.className   = 'countdown-display waiting';
              el.textContent = `00:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-             lbl.textContent  = '🟡 GRACE WINDOW — SHOULD BE LIVE SOON';
+             const word = CURRENT_ERA.almostLate ? 'ALMOST LATE' : 'GRACE';
+             lbl.textContent  = CURRENT_ERA.almostLate ? '🟡 ALMOST LATE — SHOULD BE LIVE ANY SECOND' : '🟡 GRACE WINDOW — SHOULD BE LIVE SOON';
              pill.className   = 'status-pill pill-waiting';
-             pill.textContent = `🟡 GRACE · ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')} LEFT`;
+             pill.textContent = `🟡 ${word} · ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')} LEFT`;
              return;
            }
          
-           // ACTUALLY LATE: after 2:00
+           // ACTUALLY LATE: past scheduled time + grace
            const late = Math.abs(diff) - LATE_GRACE_MS;
            const h=Math.floor(late/3600000),
                  m=Math.floor((late%3600000)/60000),
@@ -697,7 +719,7 @@
            // If he's live, use actual start time from Twitch.
            // If not live, use "lateness so far" once past scheduled time.
            let late_mins = 0;
-           let startTime = "13:40"; // fallback
+           let startTime = `${String(CURRENT_ERA.hour).padStart(2,"0")}:${String(CURRENT_ERA.min).padStart(2,"0")}`; // fallback
          
            if (liveData?.started_at) {
              late_mins = calcLateMinsFromStartedAtUTC(liveData.started_at);
@@ -728,8 +750,7 @@
          
          
          function isNoStreamDayPT(d = getPT()) {
-           // Saturday = 6
-           return d.getDay() === 6;
+           return OFF_DAY_ENABLED && OFF_DAYS.includes(d.getDay());
          }
            
          function calcTrust(streamsAll) {
@@ -921,8 +942,8 @@
          const qLo = n < 10 ? 0.15 : 0.20;
          const qHi = n < 10 ? 0.85 : 0.80;
          
-         const lateLo = Math.round(quantile(lateSorted, qLo)); // minutes after 1:40
-         const lateHi = Math.round(quantile(lateSorted, qHi)); // minutes after 1:40
+         const lateLo = Math.round(quantile(lateSorted, qLo)); // minutes past the cutoff
+         const lateHi = Math.round(quantile(lateSorted, qHi)); // minutes past the cutoff
          
          const startLo = SCHEDULED_MIN + LATE_GRACE_MINS + lateLo;
          const startHi = SCHEDULED_MIN + LATE_GRACE_MINS + lateHi;
@@ -931,8 +952,8 @@
          const tHi = fmtTimeFromMinutes(startHi);
          
          // Color rules:
-         // - <= 2:00 (<= grace) => green
-         // - within 5 mins AFTER grace (2:00–2:05) => yellow
+         // - <= cutoff (<= grace) => green
+         // - within 5 mins AFTER grace => yellow
          // - beyond that => red
          function startColor(pastGraceMins) {
            if (pastGraceMins <= 0) return 'var(--green)';   // within grace
@@ -957,7 +978,7 @@
          const subEl = document.getElementById('eng-starttime-sub');
 
          if (lateHi <= 0) {
-            subEl.textContent = `PT · forecast stays within the 20m grace window`;
+            subEl.textContent = `PT · forecast stays within the ${LATE_GRACE_MINS}m grace window`;
           } else if (lateLo <= 0) {
             subEl.textContent =
               `PT · could still be within grace, or up to ~${hiPastGrace}m past grace`;
@@ -1032,6 +1053,15 @@
 
          let recentStreamsVisible = 8;
          
+         function streamStatus(s) {
+           if (Math.max(0, s.late_mins ?? 0) > 0) return 'late';
+           if (s.status === 'almost_late') return 'almost_late';
+           if (!s.startTime) return 'ontime';
+           const era = scheduleFor(s.date);
+           const [h, m] = s.startTime.split(':').map(Number);
+           return (era.almostLate && h * 60 + m > era.hour * 60 + era.min) ? 'almost_late' : 'ontime';
+         }
+
          function renderRecent(streams) {
               const el = document.getElementById('recentStreams');
             
@@ -1043,14 +1073,25 @@
               const sorted = [...streams].reverse();
               const visibleStreams = sorted.slice(0, recentStreamsVisible);
               const hasMore = sorted.length > recentStreamsVisible;
+              const oldestVisible = visibleStreams[visibleStreams.length - 1].date;
+
+              // Schedule-change markers sit between the logs from before and after the change.
+              const items = visibleStreams.map(s => ({ key: s.date + '~1', s }));
+              SCHEDULE_ERAS.filter(e => e.marker && e.from >= oldestVisible)
+                .forEach(e => items.push({ key: e.from + '~0', marker: e.marker }));
+              items.sort((x, y) => (x.key < y.key ? 1 : x.key > y.key ? -1 : 0));
             
               el.innerHTML = `
-                ${visibleStreams.map(s => {
+                ${items.map(it => {
+                  if (it.marker) return `<div class="stream-marker">${it.marker}</div>`;
+                  const s = it.s;
                   const lm = s.late_mins ?? 0;
-                  const isLate = lm > 0;
-                  const badge = isLate
+                  const st = streamStatus(s);
+                  const badge = st === 'late'
                     ? `<span class="stream-badge badge-late">LATE +${lm}m</span>`
-                    : `<span class="stream-badge badge-ontime">ON TIME</span>`;
+                    : st === 'almost_late'
+                      ? `<span class="stream-badge badge-almost">ALMOST LATE</span>`
+                      : `<span class="stream-badge badge-ontime">ON TIME</span>`;
             
                   const dur = s.duration ? ` · ${parseFloat(s.duration).toFixed(1)}h stream` : '';
                   const [h, m] = s.startTime.split(':').map(Number);

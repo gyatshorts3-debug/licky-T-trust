@@ -36,11 +36,24 @@ KV_URL               = os.environ.get("KV_REST_API_URL", "")
 KV_TOKEN             = os.environ.get("KV_REST_API_TOKEN", "")
 ADMIN_SECRET         = os.environ.get("ADMIN_SECRET", "")  # required to run the backfill endpoint
 
-# Scheduled start = 1:40 PM PT (countdown target).
-# Late after 2:00 PM PT (1:40 + 20m grace).
-SCHEDULED_HOUR_PT = 13   # 1 PM
-SCHEDULED_MIN_PT  = 40   # :40
-LATE_GRACE_MINS   = 20   # grace before a stream is counted as late
+# Schedule history. Every stream is graded against the era in effect on its own
+# date, so moving the schedule never rewrites old logs. Add a new entry to change it.
+#   grace       = minutes after the scheduled time before a stream counts as late
+#   almost_late = starts inside the grace window are flagged "almost late"
+SCHEDULE_ERAS = [
+    {"from": "0000-01-01", "hour": 17, "min": 0,  "grace": 20, "almost_late": False},
+    {"from": "2026-05-20", "hour": 13, "min": 40, "grace": 20, "almost_late": False},
+    {"from": "2026-12-12", "hour": 15, "min": 0,  "grace": 5,  "almost_late": True},
+]
+LEGACY_GRACE_MINS = 20
+
+def schedule_for(date_str: str = None) -> dict:
+    date_str = date_str or pt_today()
+    era = SCHEDULE_ERAS[0]
+    for e in SCHEDULE_ERAS:
+        if e["from"] <= date_str:
+            era = e
+    return era
 
 # ── REDIS ────────────────────────────────────────────────
 def get_redis():
@@ -73,12 +86,23 @@ async def get_twitch_token() -> str:
 # ── HELPERS ──────────────────────────────────────────────
 
 
-def calc_late_mins(start_hhmm: str) -> int:
+def calc_late_mins(start_hhmm: str, date_str: str = None) -> int:
+    era = schedule_for(date_str)
     h, m = map(int, start_hhmm.split(":"))
     actual_mins    = h * 60 + m
-    scheduled_mins = SCHEDULED_HOUR_PT * 60 + SCHEDULED_MIN_PT
-    # grace applied universally
-    return max(0, actual_mins - (scheduled_mins + LATE_GRACE_MINS))
+    scheduled_mins = era["hour"] * 60 + era["min"]
+    return max(0, actual_mins - (scheduled_mins + era["grace"]))
+
+def calc_status(start_hhmm: str, date_str: str = None) -> str:
+    era = schedule_for(date_str)
+    if calc_late_mins(start_hhmm, date_str) > 0:
+        return "late"
+    h, m = map(int, start_hhmm.split(":"))
+    actual_mins    = h * 60 + m
+    scheduled_mins = era["hour"] * 60 + era["min"]
+    if era["almost_late"] and actual_mins > scheduled_mins:
+        return "almost_late"
+    return "ontime"
 
 # ── ROUTES ───────────────────────────────────────────────
 
@@ -148,7 +172,7 @@ async def get_status():
             if not cached or cached.get("started_at") != stream["started_at"]:
                 # New stream detected — record it
                 today = pt_today()
-                late_mins = calc_late_mins(started_pt)
+                late_mins = calc_late_mins(started_pt, today)
                 new_session = {
                     "started_at": stream["started_at"],
                     "started_pt": started_pt,
@@ -224,9 +248,9 @@ def _save_completed_stream(r, session: dict, duration_hours: float):
         "date": date,
         "startTime": session["started_pt"],
         "started_at": session["started_at"],
-        # Recompute against the current cutoff at save time
-        # (don't trust the late_mins stamped at go-live).
-        "late_mins": calc_late_mins(session["started_pt"]),
+        # Graded against the schedule in effect on the stream's own date.
+        "late_mins": calc_late_mins(session["started_pt"], date),
+        "status": calc_status(session["started_pt"], date),
         "duration": duration_hours,
 
         # NEW: persisted community sentiment for that stream-day
@@ -361,7 +385,7 @@ async def recompute_late(secret: str = "", dry_run: bool = False, from_date: str
             continue
 
         old_late = s.get("late_mins", 0)
-        new_late = calc_late_mins(hhmm)
+        new_late = calc_late_mins(hhmm, s.get("date"))
 
         if old_late != new_late:
             changes.append({
@@ -399,7 +423,7 @@ def _calc_late_mins_old5pm(start_hhmm: str) -> int:
     h, m = map(int, start_hhmm.split(":"))
     actual_mins = h * 60 + m
     scheduled_mins = 17 * 60  # 5:00 PM
-    return max(0, actual_mins - (scheduled_mins + LATE_GRACE_MINS))
+    return max(0, actual_mins - (scheduled_mins + LEGACY_GRACE_MINS))
 
 
 @app.post("/api/admin/repair-late")
@@ -432,8 +456,8 @@ async def repair_late(dry_run: bool = False, new_from_date: str = "2026-05-20"):
 
         date = s.get("date", "")
         if date >= new_from_date:
-            new_late = calc_late_mins(hhmm)            # new 1:40 PM rule
-            rule = "1:40pm"
+            new_late = calc_late_mins(hhmm, date)       # schedule in effect on that date
+            rule = "era"
         else:
             new_late = _calc_late_mins_old5pm(hhmm)    # old 5:00 PM rule
             rule = "5pm"
