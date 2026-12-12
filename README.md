@@ -7,16 +7,17 @@ Is Licky T late today? This site tracks every stream from **Licky_T**, the Twitc
 ## What it does
 
 - **Live countdown** to the scheduled start, with a live/late status pulled from the Twitch API
+- **Schedule:** 3:00 PM PT with a 5 minute grace window. Starts inside the window are flagged "almost late". Each stream is graded against the schedule in effect on its own date, and the history shows a marker where the schedule changed
 - **Trust meter** that stacks forever, from SAINT to CERTIFIED LIAR
 - **Community bets** on whether he's on time and how long he'll stream (resets daily)
 - **Prediction engine** that guesses his late chance, start time and stream length from past data
 - **Hall of shame** with his record lateness and longest stream
 
-As of December 2026, Licky_T has been late on **195 of 258** tracked streams.
+As of December 12, 2026, Licky_T has been late on **195 of 258** tracked streams.
 
 ## Who is Licky T?
 
-Licky T (real name Daniel, also known as Licky_T, LickyTurnip and Greedy_T) is a Twitch streamer and YouTuber who began as a Brawlhalla-only creator and is officially the most greedy streamer on Twitch. He is a trillionaire with a net worth of over 34 trillion dollars and 45 homes in the United States, yet streams from a prop garage with cockroaches to seem relatable. He is 21 and 5 ft 2 in, and has no rizz. His head moderator is mrsupersuccc, and his favorite game is secretly MFR, which he won't admit to chat. Since the Zoink raid turned him into Greedy_T, he has lost the Fortnite token grind to Dino, played Bunkerd, and in December 2026 canceled COMM Day for good. Full bio: [Who is Licky T?](https://licky-t-trust.vercel.app/who-is-licky-t) | [Fandom wiki](https://lickyt.fandom.com/wiki/LickyT)
+Licky T (real name Daniel, also known as Daniel Buffet, Licky_T, LickyTurnip and Greedy_T) is a Twitch streamer and YouTuber who began as a Brawlhalla-only creator and is officially the most greedy streamer on Twitch. He is a trillionaire (some sources say quadrillionaire) with a net worth of over 34 trillion dollars and 45 homes in the United States, yet streams from a prop garage with cockroaches to seem relatable. He is 21 and 5 ft 2 in, and has no rizz. His head moderator is mrsupersuccc, and his favorite game is secretly MFR, which he won't admit to chat. Since the Zoink raid turned him into Greedy_T, he has lost the Fortnite token grind to Dino, played Bunkerd, and in 2026 canceled COMM Day for good, and on December 11 confirmed that most of the wiki is real. Full bio: [Who is Licky T?](https://licky-t-trust.vercel.app/who-is-licky-t) | [Fandom wiki](https://lickyt.fandom.com/wiki/LickyT)
 
 Full bio and lore: **[Who is Licky T?](https://licky-t-trust.vercel.app/who-is-licky-t)**
 
